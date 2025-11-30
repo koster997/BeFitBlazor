@@ -1,0 +1,91 @@
+@page "/exercisetypes"
+@using BeFitBlazor.Data
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@inject ApplicationDbContext Db
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@attribute [Authorize]
+
+<h3>Typy æwiczeñ</h3>
+
+@if (exerciseTypes == null)
+{
+    <p><em>£adowanie...</em></p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nazwa æwiczenia</th>
+                <th>Akcje</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var ex in exerciseTypes)
+            {
+                <tr>
+                    <td>@ex.Name</td>
+                    <td>
+                        @if (isAdmin)
+                        {
+                            <button class="btn btn-danger btn-sm" @onclick="() => Delete(ex.Id)">Usuñ</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (isAdmin)
+    {
+        <div class="mt-3">
+            <input class="form-control" placeholder="Nowe æwiczenie"
+                   @bind="newExercise" />
+            <button class="btn btn-primary mt-2" @onclick="Add">Dodaj</button>
+        </div>
+    }
+    else
+    {
+        <p><strong>Tylko administrator mo¿e dodawaæ lub usuwaæ æwiczenia.</strong></p>
+    }
+}
+
+@code {
+    private List<ExerciseType>? exerciseTypes;
+    private string newExercise = string.Empty;
+    private bool isAdmin = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Wczytaj listê æwiczeñ z bazy
+        exerciseTypes = await Db.ExerciseTypes.ToListAsync();
+
+        // SprawdŸ, czy u¿ytkownik ma rolê Administrator
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        isAdmin = user.IsInRole("Administrator");
+    }
+
+    private async Task Add()
+    {
+        if (string.IsNullOrWhiteSpace(newExercise)) return;
+
+        Db.ExerciseTypes.Add(new ExerciseType { Name = newExercise });
+        await Db.SaveChangesAsync();
+        newExercise = string.Empty;
+        exerciseTypes = await Db.ExerciseTypes.ToListAsync();
+    }
+
+    private async Task Delete(int id)
+    {
+        var ex = await Db.ExerciseTypes.FindAsync(id);
+        if (ex != null)
+        {
+            Db.ExerciseTypes.Remove(ex);
+            await Db.SaveChangesAsync();
+            exerciseTypes = await Db.ExerciseTypes.ToListAsync();
+        }
+    }
+}
